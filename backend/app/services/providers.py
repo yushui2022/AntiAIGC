@@ -116,6 +116,8 @@ class ProviderService:
         model_name: str | None = None,
     ) -> tuple[StoredProviderConfig, str]:
         config = self.get_provider(provider_id)
+        if not config.enabled:
+            raise ValueError("当前 Provider 已停用，请先启用后再调用。")
         output = await self.client.chat_completion(config, messages, model_name=model_name)
         return config, output
 

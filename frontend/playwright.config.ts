@@ -8,9 +8,4 @@ export default defineConfig({
     channel: process.env.PW_CHANNEL ?? 'msedge',
     trace: 'on-first-retry',
   },
-  webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 4173',
-    port: 4173,
-    reuseExistingServer: true,
-  },
 })

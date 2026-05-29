@@ -181,6 +181,27 @@ async def test_remote_provider_without_api_key_fails_fast(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_disabled_provider_cannot_generate_chat_completion(tmp_path) -> None:
+    service = ProviderService(store=JsonStore(tmp_path / "providers.json"), client=FakeProviderClient())
+    response = service.upsert_provider(
+        ProviderUpsertRequest(
+            label="本地 Ollama",
+            mode=ProviderMode.LOCAL,
+            baseUrl="http://127.0.0.1:11434/v1",
+            modelName="qwen2.5:7b",
+            enabled=False,
+        )
+    )
+
+    with pytest.raises(ValueError, match="已停用"):
+        await service.chat_completion(
+            response.id,
+            [{"role": "user", "content": "hello"}],
+            model_name="qwen2.5:7b",
+        )
+
+
+@pytest.mark.asyncio
 async def test_aliyun_coding_plan_key_is_rejected_on_generic_dashscope_endpoint(tmp_path) -> None:
     service = ProviderService(store=JsonStore(tmp_path / "providers.json"))
     response = service.upsert_provider(

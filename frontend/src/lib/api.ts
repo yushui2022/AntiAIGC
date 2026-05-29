@@ -11,32 +11,48 @@ import type {
   StrategyResponse,
 } from './types'
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  })
+const REQUEST_TIMEOUT_MS = 120_000
 
-  if (!response.ok) {
-    let message = `请求失败 (${response.status})`
-    try {
-      const payload = (await response.json()) as { detail?: string }
-      if (payload.detail) {
-        message = payload.detail
-      }
-    } catch {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  try {
+    const response = await fetch(path, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+      ...init,
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      let message = `请求失败 (${response.status})`
       const text = await response.text()
       if (text) {
-        message = text
+        try {
+          const payload = JSON.parse(text) as { detail?: string }
+          message = payload.detail || text
+        } catch {
+          message = text
+        }
       }
+      throw new Error(message)
     }
-    throw new Error(message)
-  }
 
-  return (await response.json()) as T
+    return (await response.json()) as T
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('请求超时，请检查后端服务或模型接口是否仍在响应。')
+    }
+    if (error instanceof TypeError) {
+      throw new Error('无法连接到后端服务，请确认后端已启动。')
+    }
+    throw error
+  } finally {
+    window.clearTimeout(timeoutId)
+  }
 }
 
 export function detectText(payload: DetectionRequest): Promise<DetectionResult> {
